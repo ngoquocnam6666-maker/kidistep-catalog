@@ -123,7 +123,7 @@
           </h1>
 
           <p class="text-sm sm:text-base text-white/90 leading-relaxed max-w-2xl">
-            Mỗi sản phẩm KidiStep được <strong>chế tác thủ công theo khuôn riêng từng bé</strong> bởi kỹ thuật viên chỉnh hình có <strong>hơn 25 năm kinh nghiệm thực hành chuyên sâu</strong> tại tuyến đầu Nhi Trung ương — đảm bảo độ ôm chuẩn xác, an toàn cho làn da nhạy cảm và đồng hành sát sao cùng bác sĩ, kỹ thuật viên PHCN trong suốt quá trình phục hồi.
+            Mỗi sản phẩm được <strong>chế tác thủ công theo khuôn riêng từng bé</strong> bởi kỹ thuật viên chỉnh hình có <strong>hơn 25 năm kinh nghiệm thực hành chuyên sâu</strong> tại tuyến đầu Nhi Trung ương — đảm bảo độ ôm chuẩn xác, an toàn cho làn da nhạy cảm và đồng hành sát sao cùng bác sĩ, kỹ thuật viên PHCN trong suốt quá trình phục hồi.
           </p>
 
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
@@ -454,7 +454,7 @@
                   <label class="text-[11px] font-semibold text-slate-600">4. Số đo tham khảo (cm / kg):</label>
                   <span class="text-[10px] text-slate-500 italic">Có thể bổ sung sau</span>
                 </div>
-                <div id="modalMeasureFields" class="grid grid-cols-2 gap-2"></div>
+                <div id="modalMeasureFields" class="space-y-2.5"></div>
               </div>
               <p class="text-[10px] text-slate-500 leading-snug">
                 Thông tin càng rõ, KidiStep báo giá và tư vấn lấy dấu càng nhanh qua Zalo <strong>0946669697</strong>.
@@ -764,7 +764,8 @@
 
     const ZALO_PHONE = "0946669697";
     const AGE_TIERS = ["0-6 tuổi", "6-10 tuổi", "10-12 tuổi", "12 tuổi trở lên"];
-    const SIDE_OPTIONS = ["Cả 2 bên", "Bên trái", "Bên phải"];
+    const SIDE_OPTIONS = ["Cả 2 bên", "Bên phải", "Bên trái"];
+    const SHARED_MEASURE_KEYS = new Set(["weight", "shoeSize", "oxGap", "ankleAngle"]);
 
     const MEASURE_FIELDS = {
       "DE-BCB": [
@@ -1173,13 +1174,69 @@
       if (!state.measurements[p.sku]) state.measurements[p.sku] = {};
       const mData = state.measurements[p.sku];
       const fBox = document.getElementById("modalMeasureFields");
-      fBox.innerHTML = fields.map(f => `
+      const esc = v => (v || '').replace(/"/g, '&quot;');
+
+      const renderFieldInput = (f, keyName) => `
         <div class="space-y-0.5">
           <label class="text-[10px] font-semibold text-slate-600 block truncate">${f.label}${f.unit ? ` (${f.unit})` : ''}</label>
-          <input type="text" data-mkey="${f.key}" value="${(mData[f.key] || '').replace(/"/g, '&quot;')}" placeholder="${f.ph}"
+          <input type="text" data-mkey="${keyName}" value="${esc(mData[keyName])}" placeholder="${f.ph}"
             class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#CDE6E1] bg-white focus:outline-none focus:ring-2 focus:ring-[#12786A]/25 focus:border-[#12786A]" />
         </div>
-      `).join("");
+      `;
+
+      if (isTorso) {
+        fBox.innerHTML = `<div class="grid grid-cols-2 gap-2">${fields.map(f => renderFieldInput(f, f.key)).join("")}</div>`;
+      } else {
+        const curSide = state.selectedSides[p.sku] || SIDE_OPTIONS[0];
+        const legFields = fields.filter(f => !SHARED_MEASURE_KEYS.has(f.key));
+        const sharedFields = fields.filter(f => SHARED_MEASURE_KEYS.has(f.key));
+        const showRight = curSide === "Cả 2 bên" || curSide === "Bên phải";
+        const showLeft = curSide === "Cả 2 bên" || curSide === "Bên trái";
+
+        const legCards = [];
+        if (showRight) {
+          legCards.push(`
+            <div class="rounded-xl border border-[#CDE6E1] bg-white p-2.5 space-y-2">
+              <div class="flex items-center justify-between border-b border-[#E9F1EF] pb-1">
+                <span class="text-[11px] font-extrabold text-[#1C3759]">Chân phải</span>
+                <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#E7F4F2] text-[#12786A]">Bên phải</span>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                ${legFields.map(f => renderFieldInput(f, `R_${f.key}`)).join("")}
+              </div>
+            </div>
+          `);
+        }
+        if (showLeft) {
+          legCards.push(`
+            <div class="rounded-xl border border-[#CDE6E1] bg-white p-2.5 space-y-2">
+              <div class="flex items-center justify-between border-b border-[#E9F1EF] pb-1">
+                <span class="text-[11px] font-extrabold text-[#1C3759]">Chân trái</span>
+                <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#FEF4E4] text-[#9A6008]">Bên trái</span>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                ${legFields.map(f => renderFieldInput(f, `L_${f.key}`)).join("")}
+              </div>
+            </div>
+          `);
+        }
+
+        const sharedBlock = sharedFields.length ? `
+          <div class="rounded-xl border border-[#DCE8E5] bg-[#F7FAF9] p-2.5 space-y-1.5">
+            <span class="text-[10px] font-bold text-slate-600 uppercase tracking-wide block">Thông số chung</span>
+            <div class="grid grid-cols-2 gap-2">
+              ${sharedFields.map(f => renderFieldInput(f, f.key)).join("")}
+            </div>
+          </div>
+        ` : "";
+
+        fBox.innerHTML = `
+          <div class="grid ${showRight && showLeft ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'} gap-2">
+            ${legCards.join("")}
+          </div>
+          ${sharedBlock}
+        `;
+      }
 
       fBox.querySelectorAll("[data-mkey]").forEach(inp => {
         inp.addEventListener("input", () => {
@@ -1304,12 +1361,34 @@
     function formatMeasurementsSummary(sku, measObj) {
       const fields = MEASURE_FIELDS[sku] || [];
       if (!measObj) return "";
-      const parts = [];
+      if (sku === "AO-CVCS") {
+        const parts = [];
+        fields.forEach(f => {
+          const val = (measObj[f.key] || "").trim();
+          if (val) parts.push(`${f.label}: ${val}${f.unit ? ' ' + f.unit : ''}`);
+        });
+        return parts.join(" | ");
+      }
+      const rightParts = [];
+      const leftParts = [];
+      const sharedParts = [];
       fields.forEach(f => {
-        const val = (measObj[f.key] || "").trim();
-        if (val) parts.push(`${f.label}: ${val}${f.unit ? ' ' + f.unit : ''}`);
+        const unit = f.unit ? ' ' + f.unit : '';
+        if (SHARED_MEASURE_KEYS.has(f.key)) {
+          const sv = (measObj[f.key] || "").trim();
+          if (sv) sharedParts.push(`${f.label}: ${sv}${unit}`);
+        } else {
+          const rv = (measObj[`R_${f.key}`] || "").trim();
+          if (rv) rightParts.push(`${f.label}: ${rv}${unit}`);
+          const lv = (measObj[`L_${f.key}`] || "").trim();
+          if (lv) leftParts.push(`${f.label}: ${lv}${unit}`);
+        }
       });
-      return parts.join(" | ");
+      const groups = [];
+      if (rightParts.length) groups.push(`Chân phải: ${rightParts.join(", ")}`);
+      if (leftParts.length) groups.push(`Chân trái: ${leftParts.join(", ")}`);
+      if (sharedParts.length) groups.push(`Chung: ${sharedParts.join(", ")}`);
+      return groups.join(" | ");
     }
 
     function addToQuote(sku, serviceCode = "DV-01", fromModal = false) {
@@ -1553,7 +1632,14 @@
         if (item.side) details.push(`Bên làm: ${item.side}`);
         lines.push(`   - ${details.join(" | ")}`);
         const mText = formatMeasurementsSummary(p.sku, item.measurements);
-        lines.push(`   - Số đo: ${mText || "Chưa có (nhờ KidiStep tư vấn / lấy dấu)"}`);
+        if (!mText) {
+          lines.push(`   - Số đo: Chưa có (nhờ KidiStep tư vấn / lấy dấu)`);
+        } else if (p.sku !== "AO-CVCS" && mText.includes(" | ")) {
+          lines.push(`   - Số đo chi tiết:`);
+          mText.split(" | ").forEach(grp => lines.push(`     • ${grp}`));
+        } else {
+          lines.push(`   - Số đo: ${mText}`);
+        }
         lines.push(`   - Lấy dấu: ${SERVICE_LABELS[item.serviceCode] || ""}`);
       });
       if (note) {
